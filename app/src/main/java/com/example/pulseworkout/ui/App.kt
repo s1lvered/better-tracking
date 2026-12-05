@@ -154,7 +154,7 @@ fun BetterTrackingApp(vm: AppViewModel) {
         null -> Unit
         Sheet.StartWorkout -> StartWorkoutSheet(vm)
         is Sheet.ExerciseChooser -> ExerciseChooserSheet(vm, sheet)
-        is Sheet.SetEntry -> SetEntrySheet(vm, sheet)
+        is Sheet.SetEntry -> androidx.compose.runtime.key(sheet) { SetEntrySheet(vm, sheet) }
         is Sheet.CardioFinish -> CardioFinishSheet(vm, sheet)
         is Sheet.CardioManual -> CardioManualSheet(vm, sheet)
         is Sheet.WorkoutStats -> WorkoutStatsSheet(vm, sheet)
@@ -418,3 +418,4 @@ val BottomNavSpace = 120.dp
 
 @Composable
 fun BottomSpacer() = Spacer(Modifier.height(BottomNavSpace))
+

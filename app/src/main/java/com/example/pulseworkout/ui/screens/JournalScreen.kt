@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -206,6 +208,7 @@ fun WorkoutStatsSheet(vm: AppViewModel, sheet: Sheet.WorkoutStats) {
     val m = vm.calc.metrics(workout)
     var menu by remember { mutableStateOf(false) }
     BtSheet(onDismiss = { vm.closeSheet() }) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         if (sheet.completion) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 14.dp).clip(CardShape).background(Ds.lime.copy(alpha = 0.12f)).border(1.dp, Ds.limeSecondary, CardShape).padding(12.dp),
@@ -249,6 +252,7 @@ fun WorkoutStatsSheet(vm: AppViewModel, sheet: Sheet.WorkoutStats) {
         }
         WorkoutDetails(vm, workout)
         if (sheet.completion) Btn("В журнал", vm.feedback, Modifier.fillMaxWidth().padding(top = 20.dp)) { vm.closeSheet() }
+        }
     }
 }
 
@@ -350,3 +354,4 @@ fun RepTable(entries: List<Entry>, weight: (Entry) -> String, isRecord: (Entry) 
         }
     }
 }
+

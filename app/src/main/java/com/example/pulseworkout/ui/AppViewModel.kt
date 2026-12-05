@@ -190,6 +190,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         revision++
     }
 
+    fun exportBackup(): String = repo.exportBackup(state)
+
+    fun restoreBackup(text: String) {
+        val restored = runCatching { repo.readBackup(text) }.getOrElse {
+            showToast("Не удалось прочитать файл BETR")
+            return
+        }
+        ask("Восстановить данные?", "Данные из файла заменят текущий профиль, историю тренировок и незавершённую тренировку на этом устройстве.", "Восстановить") {
+            ticker?.cancel()
+            ticker = null
+            state = restored
+            sheet = null
+            tab = if (session != null) "log" else "journal"
+            if (session != null && session?.editingWorkoutId == null) startTicker()
+            changed()
+            showToast("Данные восстановлены")
+        }
+    }
+
     fun showToast(message: String) {
         toast = message to System.currentTimeMillis()
     }
@@ -841,3 +860,4 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
+

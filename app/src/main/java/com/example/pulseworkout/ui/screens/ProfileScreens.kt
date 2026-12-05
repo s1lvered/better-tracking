@@ -175,6 +175,35 @@ private fun fmt(value: Double?) = value?.let { Calc.num(it) }.orEmpty()
 private fun validProfile(gender: String, age: Int?, weight: Double?, height: Double?) =
     gender in listOf("male", "female") && (age ?: 0) in 10..120 && (weight ?: 0.0) in 1.0..400.0 && (height ?: 0.0) in 80.0..250.0
 
+@Composable
+private fun BackupButtons(vm: AppViewModel, export: Boolean) {
+    val context = LocalContext.current
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val output = context.contentResolver.openOutputStream(uri) ?: error("Cannot open file")
+                output.bufferedWriter(Charsets.UTF_8).use { it.write(vm.exportBackup()) }
+            }
+            vm.showToast(if (result.isSuccess) "Файл сохранён" else "Не удалось сохранить файл")
+        }
+    }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val result = runCatching {
+                val input = context.contentResolver.openInputStream(uri) ?: error("Cannot open file")
+                input.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
+            result.onSuccess { vm.restoreBackup(it) }.onFailure { vm.showToast("Не удалось открыть файл") }
+        }
+    }
+    if (export) Btn("Сохранить данные в файл", vm.feedback, Modifier.fillMaxWidth().padding(top = 8.dp), kind = BtnKind.Secondary) {
+        create.launch("BETR-backup-${Calc.today()}.json")
+    }
+    Btn("Восстановить из файла", vm.feedback, Modifier.fillMaxWidth().padding(top = 8.dp), kind = BtnKind.Secondary) {
+        open.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+    }
+}
+
 // ---------- первый запуск ----------
 
 @Composable
@@ -224,6 +253,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                 FieldLabel("Имя")
                 BtTextField(name, { name = it.take(24) }, placeholder = "Необязательно")
             }
+            BackupButtons(vm, export = false)
             Spacer(Modifier.height(20.dp))
         }
         Btn("Продолжить", vm.feedback, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), enabled = complete, height = 58.dp) {
@@ -243,6 +273,7 @@ fun ProfileSheet(vm: AppViewModel) {
     val p = vm.state.profile
     val bmi = vm.calc.bmi(p.weight, p.height)
     BtSheet(onDismiss = { vm.closeSheet() }) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(p.photo, 68.dp)
             Spacer(Modifier.width(14.dp))
@@ -279,6 +310,8 @@ fun ProfileSheet(vm: AppViewModel) {
             WeightChart(chartPoints(vm.state.profile.weights, vm.profileChartPeriod))
         }
         Btn("Новое взвешивание", vm.feedback, Modifier.fillMaxWidth().padding(top = 16.dp), icon = DsIcons.Plus) { vm.sheet = Sheet.Weighing }
+        BackupButtons(vm, export = true)
+        }
     }
 }
 
@@ -417,3 +450,4 @@ fun WeighingSheet(vm: AppViewModel) {
         }
     }
 }
+

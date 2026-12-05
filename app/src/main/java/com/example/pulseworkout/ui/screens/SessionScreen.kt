@@ -422,25 +422,26 @@ fun ExerciseChooserSheet(vm: AppViewModel, sheet: Sheet.ExerciseChooser) {
 @Composable
 fun SetEntrySheet(vm: AppViewModel, sheet: Sheet.SetEntry) {
     val exercise = vm.calc.exercise(sheet.exerciseId)
-    val mode = vm.calc.loadMode(exercise)
     val defaults = remember(sheet) { vm.setDefaults(sheet.exerciseId, sheet.instanceId) }
-    val weights = remember(sheet) { vm.weightOptions(exercise) }
+    val kilos = remember { (0..1000).toList() }
+    val grams = remember { listOf(0, 250, 500, 750) }
     val reps = remember { (1..100).toList() }
     val supportsBodyweight = exercise.bodyweight?.supported == true
     val canToggle = exercise.bodyweight?.weighted == true
     var weighted by remember(sheet) { mutableStateOf(defaults.weighted) }
-    var weight by remember(sheet) { mutableDoubleStateOf(defaults.weight) }
+    val quarterUnits = remember(sheet) { (defaults.weight.coerceIn(0.0, 1000.75) * 4).roundToInt() }
+    var kilograms by remember(sheet) { mutableIntStateOf(quarterUnits / 4) }
+    var gramPart by remember(sheet) { mutableIntStateOf((quarterUnits % 4) * 250) }
+    // Не скрываем дробную часть веса, сохранённую в предыдущем подходе.
+    var showGrams by remember(sheet) { mutableStateOf(quarterUnits % 4 != 0) }
     var repCount by remember(sheet) { mutableIntStateOf(defaults.reps) }
-    val weightIndex = remember(sheet) {
-        weights.indexOfFirst { kotlin.math.abs(it - defaults.weight) < 0.001 }.takeIf { it >= 0 }
-            ?: weights.indices.minByOrNull { kotlin.math.abs(weights[it] - defaults.weight) } ?: 0
-    }
     val showWeight = weighted || !supportsBodyweight
 
     val instance = vm.session?.exerciseInstances?.firstOrNull { it.instanceId == sheet.instanceId }
     val supersetId = instance?.supersetId
     BtSheet(onDismiss = { vm.closeSheet() }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             if (supersetId != null) {
                 // «Суперсет · B · подход 2 · круг 2» из макета «Workout / 14»
                 SupersetBadge()
@@ -450,6 +451,20 @@ fun SetEntrySheet(vm: AppViewModel, sheet: Sheet.SetEntry) {
                 GlowDot()
                 Spacer(Modifier.width(6.dp))
                 Text("Подход ${defaults.setIndex + 1}", style = DsType.Body2R, color = Ds.whiteSecondary)
+            }
+            }
+            if (showWeight) {
+                Text("Граммы", style = DsType.Label2R, color = Ds.whiteTertiary)
+                Spacer(Modifier.width(6.dp))
+                Switch(
+                    checked = showGrams,
+                    onCheckedChange = { enabled ->
+                        vm.feedback.haptic()
+                        showGrams = enabled
+                        if (!enabled) gramPart = 0
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = Ds.lime, checkedThumbColor = Ds.black, uncheckedTrackColor = Ds.whiteOpacity, uncheckedBorderColor = Ds.whiteQuinternary, uncheckedThumbColor = Ds.whiteTertiary),
+                )
             }
         }
         Text(exercise.name, style = DsType.Headline1B)
@@ -464,9 +479,15 @@ fun SetEntrySheet(vm: AppViewModel, sheet: Sheet.SetEntry) {
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (showWeight) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(when (mode) { "assisted" -> "Помощь"; "paired-dumbbell" -> "Вес на руку"; else -> "Вес" }, style = DsType.Label2R, color = Ds.whiteTertiary)
-                WheelPicker(weights, weightIndex, { v -> if (v == 0.0) (if (mode == "assisted") "Без помощи" else "Без веса") else "${Calc.num(v)} кг" }, vm.feedback) { weight = it }
+            if (showWeight) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Кг", style = DsType.Label2R, color = Ds.whiteTertiary)
+                    WheelPicker(kilos, kilograms, { "$it" }, vm.feedback) { kilograms = it }
+                }
+                if (showGrams) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Граммы", style = DsType.Label2R, color = Ds.whiteTertiary)
+                    WheelPicker(grams, gramPart / 250, { "$it" }, vm.feedback) { gramPart = it }
+                }
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Повторения", style = DsType.Label2R, color = Ds.whiteTertiary)
@@ -483,7 +504,7 @@ fun SetEntrySheet(vm: AppViewModel, sheet: Sheet.SetEntry) {
             )
         }
         FormActions(vm.feedback, "Добавить подход", onCancel = { vm.closeSheet() }) {
-            vm.addSet(sheet.exerciseId, sheet.instanceId, weight, repCount, weighted)
+            vm.addSet(sheet.exerciseId, sheet.instanceId, kilograms + gramPart / 1000.0, repCount, weighted)
         }
     }
 }
@@ -551,3 +572,4 @@ private fun CardioFields(distance: String, onDistance: (String) -> Unit, resista
     BtTextField(hr, onHr, placeholder = "Например, 142", number = true, suffix = "уд/мин", leading = DsIcons.Heart)
     if (hrHint != null) Text(hrHint, style = DsType.Label2R, color = Ds.whiteTertiary, modifier = Modifier.padding(top = 4.dp))
 }
+

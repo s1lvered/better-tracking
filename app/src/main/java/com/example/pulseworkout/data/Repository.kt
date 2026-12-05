@@ -1,10 +1,15 @@
 package com.example.pulseworkout.data
 
 import android.content.Context
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.util.concurrent.Executors
+
+@Serializable
+private data class Backup(val format: String, val version: Int, val state: AppState)
 
 /** Хранит состояние приложения в JSON-файле во внутреннем хранилище (аналог localStorage). */
 class Repository(private val context: Context) {
@@ -24,6 +29,22 @@ class Repository(private val context: Context) {
     fun load(): AppState {
         val saved = runCatching { json.decodeFromString(AppState.serializer(), file.readText()) }.getOrNull()
         return normalize(saved ?: AppState())
+    }
+
+    fun exportBackup(state: AppState): String = json.encodeToString(
+        Backup.serializer(), Backup("BETR-backup", 1, state)
+    )
+
+    fun readBackup(text: String): AppState {
+        val strict = Json { ignoreUnknownKeys = false; explicitNulls = false }
+        val root = strict.parseToJsonElement(text).jsonObject
+        val data = root["state"]?.jsonObject ?: error("Missing state")
+        require(listOf("profile", "workouts", "splits", "exercises").all { it in data })
+        val backup = strict.decodeFromString(Backup.serializer(), text)
+        require(backup.format == "BETR-backup" && backup.version == 1) { "Неподдерживаемый формат" }
+        require(backup.state.workouts.all { runCatching { java.time.LocalDate.parse(it.date) }.isSuccess })
+        require(backup.state.activeSession?.let { runCatching { java.time.LocalDate.parse(it.date) }.isSuccess } != false)
+        return normalize(backup.state)
     }
 
     // Сериализуем на вызывающем потоке (модель меняется только там), пишем на диск в фоне по порядку.
@@ -75,3 +96,4 @@ class Repository(private val context: Context) {
         return saved
     }
 }
+
